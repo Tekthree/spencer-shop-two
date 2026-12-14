@@ -1,9 +1,11 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 
 import ArtworkDetailClient from './artwork-detail-client';
 import { generateArtworkMetadata } from './metadata';
 import JsonLd, { breadcrumbJsonLd, productJsonLd } from '@/components/shared/json-ld';
 import sql from '@/lib/db/client';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface SizeOption {
   size: string;
@@ -52,7 +54,9 @@ interface ArtworkData {
   created_at: string;
 }
 
-async function fetchArtworkBySlug(slug: string): Promise<{ artwork: ArtworkData | null; error: string | null }> {
+async function fetchArtworkBySlug(
+  slug: string,
+): Promise<{ artwork: ArtworkData | null; redirectSlug: string | null; error: string | null }> {
   try {
     const rows = await sql`
       SELECT a.*, c.name AS collection_name
@@ -63,7 +67,18 @@ async function fetchArtworkBySlug(slug: string): Promise<{ artwork: ArtworkData 
     `;
 
     if (!rows || rows.length === 0) {
-      return { artwork: null, error: null };
+      if (UUID_PATTERN.test(slug)) {
+        const byId = (await sql`
+          SELECT slug, is_hidden
+          FROM artworks
+          WHERE id = ${slug}
+          LIMIT 1
+        `) as { slug: string | null; is_hidden: boolean }[];
+        if (byId[0]?.slug && !byId[0].is_hidden && byId[0].slug !== slug) {
+          return { artwork: null, redirectSlug: byId[0].slug, error: null };
+        }
+      }
+      return { artwork: null, redirectSlug: null, error: null };
     }
 
     const record = rows[0] as ArtworkRecord;
@@ -107,10 +122,10 @@ async function fetchArtworkBySlug(slug: string): Promise<{ artwork: ArtworkData 
       created_at: record.created_at,
     };
 
-    return { artwork: formattedArtwork, error: null };
+    return { artwork: formattedArtwork, redirectSlug: null, error: null };
   } catch (err) {
     console.error('Unexpected error fetching artwork', err);
-    return { artwork: null, error: 'Unexpected error loading artwork.' };
+    return { artwork: null, redirectSlug: null, error: 'Unexpected error loading artwork.' };
   }
 }
 
@@ -122,7 +137,11 @@ export const generateMetadata = generateArtworkMetadata;
 
 export default async function ArtworkDetailPage({ params }: ArtworkPageProps) {
   const { slug } = await params;
-  const { artwork, error } = await fetchArtworkBySlug(slug);
+  const { artwork, redirectSlug, error } = await fetchArtworkBySlug(slug);
+
+  if (redirectSlug) {
+    permanentRedirect(`/artwork/${redirectSlug}`);
+  }
 
   if (!artwork && !error) {
     notFound();

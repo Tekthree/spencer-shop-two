@@ -334,10 +334,10 @@ export default function ArtworkDetailClient({ artwork, error }: ArtworkDetailCli
       content: (
         <div className="space-y-2 text-sm leading-relaxed text-neutral-600">
           <p>
-            Have questions? Email us at{" "}
-            <a href="mailto:support@spencergrey.com" className="underline">
-              support@spencergrey.com
-            </a>{" "}
+            Have questions? Reach out on our{" "}
+            <Link href="/contact" className="underline">
+              contact page
+            </Link>{" "}
             or visit our{" "}
             <Link href="/faq" className="underline">
               FAQ page

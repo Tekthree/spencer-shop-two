@@ -1,23 +1,30 @@
 import { Metadata } from 'next';
 import sql from '@/lib/db/client';
 
-/**
- * Generates metadata for collection pages
- * @param params - The route parameters
- * @returns Metadata for the collection page
- */
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  // Base URL from environment variable or default
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://spencergrey.com';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.spencergreyart.com').replace(/\/$/, '');
+
+  if (!UUID_PATTERN.test(id)) {
+    return {
+      title: 'Collection Not Found',
+      description: 'The requested collection could not be found.',
+    };
+  }
 
   try {
-    // Fetch collection data
-    const rows = await sql`
+    const rows = (await sql`
       SELECT name, description
       FROM collections
-      WHERE id = ${params.id}
+      WHERE id = ${id}
       LIMIT 1
-    ` as { name: string; description: string | null }[];
+    `) as { name: string; description: string | null }[];
 
     const collection = rows[0];
 
@@ -28,12 +35,10 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
       };
     }
 
-    // Create a detailed description
     const description = collection.description
       ? collection.description.substring(0, 160) + (collection.description.length > 160 ? '...' : '')
-      : `Explore the ${collection.name} collection by Spencer Grey - Limited edition fine art prints with a focus on quality and sustainability.`;
+      : `Explore the ${collection.name} collection by Spencer Grey, featuring limited edition fine art prints.`;
 
-    // Generate keywords based on collection details
     const keywords = [
       'Spencer Grey',
       'fine art',
@@ -42,7 +47,6 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
       'art collection',
       'art prints',
       'contemporary art',
-      'minimalist art'
     ].filter(Boolean);
 
     return {
@@ -52,14 +56,16 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
       openGraph: {
         title: `${collection.name} Collection | Spencer Grey Art`,
         description,
-        url: `${baseUrl}/collections/${params.id}`,
+        url: `${baseUrl}/collections/${id}`,
         siteName: 'Spencer Grey Art',
-        images: [{
-          url: `${baseUrl}/images/og-image.jpg`,
-          width: 1200,
-          height: 630,
-          alt: `${collection.name} Collection - Spencer Grey Art`,
-        }],
+        images: [
+          {
+            url: `${baseUrl}/images/og-image.jpg`,
+            width: 1200,
+            height: 630,
+            alt: `${collection.name} Collection - Spencer Grey Art`,
+          },
+        ],
         locale: 'en_US',
         type: 'website',
       },
@@ -71,7 +77,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
         creator: '@spencergreyart',
       },
       alternates: {
-        canonical: `${baseUrl}/collections/${params.id}`,
+        canonical: `${baseUrl}/collections/${id}`,
       },
     };
   } catch (error) {

@@ -33,7 +33,8 @@ const FAQAccordionItem = ({ question, answer, isOpen, onClick }: {
   return (
     <div className="border-b border-[#020312]/10">
       <button
-        className="w-full py-4 flex justify-between items-center text-left focus:outline-none"
+        type="button"
+        className="w-full py-4 flex justify-between items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#020312]"
         onClick={onClick}
         aria-expanded={isOpen}
       >
@@ -132,7 +133,7 @@ export default function FAQPageClient({ sections }: FAQPageClientProps) {
               const sectionId = section.title.toLowerCase().replace(/\s+/g, '-');
               return (
                 <div key={index} className="flex items-start group">
-                  <span className="inline-block w-5 h-5 rounded-full border border-[#020312]/30 flex items-center justify-center mr-3 text-xs ${activeSection === sectionId ? 'bg-[#020312] text-white border-[#020312]' : ''}">
+                  <span className={`inline-block w-5 h-5 rounded-full border border-[#020312]/30 flex items-center justify-center mr-3 text-xs ${activeSection === sectionId ? 'bg-[#020312] text-white border-[#020312]' : ''}`}>
                     {index + 1}
                   </span>
                   <Link 
@@ -184,19 +185,41 @@ export default function FAQPageClient({ sections }: FAQPageClientProps) {
           <div className="mt-16 pt-8 border-t border-[#020312]/10 grid grid-cols-2 md:grid-cols-4 gap-6">
             <div className="text-xs">
               <p className="mb-2 text-[#020312]/60">Certificate of Authenticity</p>
-              <Link href="/certificate" className="text-[#020312] hover:underline">Learn more</Link>
+              <a
+                href="#general-faqs"
+                onClick={() => setOpenItems((prev) => (prev.includes('General FAQs-3') ? prev : [...prev, 'General FAQs-3']))}
+                className="text-[#020312] underline underline-offset-2 hover:text-[#020312]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#020312]"
+              >
+                Learn more
+              </a>
             </div>
             <div className="text-xs">
               <p className="mb-2 text-[#020312]/60">Quality materials and sustainable printing</p>
-              <Link href="/quality" className="text-[#020312] hover:underline">Learn more</Link>
+              <a
+                href="#product-care"
+                onClick={() => setOpenItems((prev) => (prev.includes('Product Care-1') ? prev : [...prev, 'Product Care-1']))}
+                className="text-[#020312] underline underline-offset-2 hover:text-[#020312]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#020312]"
+              >
+                Learn more
+              </a>
             </div>
             <div className="text-xs">
               <p className="mb-2 text-[#020312]/60">Customers are our priority</p>
-              <Link href="/about" className="text-[#020312] hover:underline">Learn more</Link>
+              <Link
+                href="/about"
+                className="text-[#020312] underline underline-offset-2 hover:text-[#020312]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#020312]"
+              >
+                Learn more
+              </Link>
             </div>
             <div className="text-xs">
               <p className="mb-2 text-[#020312]/60">Limited edition prints, No reproductions</p>
-              <Link href="/limited-editions" className="text-[#020312] hover:underline">Learn more</Link>
+              <Link
+                href="/shop"
+                className="text-[#020312] underline underline-offset-2 hover:text-[#020312]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#020312]"
+              >
+                Learn more
+              </Link>
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   sendAdminOrderNotification,
+  sendContactInquiryEmail,
   sendEmail,
   sendOrderConfirmationEmail
 } from '../lib/email/email-service.ts';
@@ -56,6 +57,24 @@ assert.match(calls[0].body.html, /&lt;Artwork&gt;/);
 assert.doesNotMatch(calls[0].body.html, /<Collector & Friend>/);
 assert.match(calls[0].body.text, /Total: \$1\.00/);
 assert.match(calls[1].body.html, /https:\/\/www\.spencergreyart\.com\/admin\/orders/);
+
+await sendContactInquiryEmail({
+  inquiryId: 'inq-001',
+  name: '<Visitor>\r\nInjected',
+  email: 'visitor@example.com',
+  subject: 'Print question\r\nBcc:evil@example.com',
+  message: 'Hello <script>alert(1)</script>\nIs framing available?',
+  submittedAt: '2026-12-13T22:40:00Z'
+}, options);
+
+assert.equal(calls.length, 4);
+assert.equal(calls[3].options.headers['Idempotency-Key'], 'contact/inq-001');
+assert.deepEqual(calls[3].body.to, ['admin@example.com']);
+assert.equal(calls[3].body.reply_to, 'visitor@example.com');
+assert.equal(calls[3].body.subject, '[Contact] Print question Bcc:evil@example.com');
+assert.doesNotMatch(calls[3].body.subject, /[\r\n]/);
+assert.match(calls[3].body.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+assert.doesNotMatch(calls[3].body.html, /<script>/);
 
 await assert.rejects(
   () => sendEmail({

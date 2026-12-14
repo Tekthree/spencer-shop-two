@@ -41,8 +41,18 @@ export interface OperationalAlertData {
   occurredAt: string;
 }
 
+export interface ContactInquiryData {
+  inquiryId: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  submittedAt: string;
+}
+
 type EmailMessage = {
   to: string;
+  replyTo?: string;
   subject: string;
   html: string;
   text: string;
@@ -81,8 +91,12 @@ function getEmailConfig(options: EmailOptions = {}) {
   return { apiKey, from, replyTo };
 }
 
+const sanitizeHeader = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+
 export async function sendEmail(message: EmailMessage, options: EmailOptions = {}) {
   const { apiKey, from, replyTo } = getEmailConfig(options);
+  const effectiveReplyTo = sanitizeHeader(message.replyTo ?? replyTo);
+  const cleanSubject = sanitizeHeader(message.subject);
   const response = await (options.fetcher ?? fetch)(RESEND_ENDPOINT, {
     method: 'POST',
     headers: {
@@ -92,9 +106,9 @@ export async function sendEmail(message: EmailMessage, options: EmailOptions = {
     },
     body: JSON.stringify({
       from,
-      to: [message.to],
-      reply_to: replyTo,
-      subject: message.subject,
+      to: [sanitizeHeader(message.to)],
+      reply_to: effectiveReplyTo,
+      subject: cleanSubject,
       html: message.html,
       text: message.text
     }),
@@ -256,5 +270,60 @@ export async function sendOperationalAlertEmail(
     idempotencyKey: `operations/${data.eventId}`,
     html: `<h1>Spencer Grey Art store alert</h1><p><strong>Source:</strong> ${escapeHtml(data.source)}</p><p><strong>Time:</strong> ${escapeHtml(data.occurredAt)}</p><p>${escapeHtml(data.message)}</p><p><a href="${escapeHtml(dashboardUrl)}">Open the admin dashboard</a></p>`,
     text: `Spencer Grey Art store alert\n\nSource: ${data.source}\nTime: ${data.occurredAt}\n${data.message}\n\nAdmin dashboard: ${dashboardUrl}`
+  }, options);
+}
+
+export async function sendContactInquiryEmail(
+  data: ContactInquiryData,
+  options: EmailOptions = {}
+) {
+  const recipientEmail =
+    options.adminEmail ??
+    process.env.CONTACT_NOTIFICATION_EMAIL ??
+    process.env.ORDER_NOTIFICATION_EMAIL ??
+    process.env.RESEND_REPLY_TO;
+
+  if (!recipientEmail) {
+    throw new Error('CONTACT_NOTIFICATION_EMAIL or ORDER_NOTIFICATION_EMAIL is not configured');
+  }
+
+  const cleanSubject = sanitizeHeader(data.subject);
+  const senderName = escapeHtml(sanitizeHeader(data.name));
+  const senderEmail = escapeHtml(sanitizeHeader(data.email));
+  const escapedSubject = escapeHtml(cleanSubject);
+  const escapedSubmittedAt = escapeHtml(data.submittedAt);
+  const escapedMessage = escapeHtml(data.message);
+
+  const html = `<!doctype html>
+  <html lang="en">
+    <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New contact inquiry</title></head>
+    <body style="margin:0;background:#f4f1ec;color:#161616;font-family:Helvetica,sans-serif;">
+      <div style="max-width:640px;margin:0 auto;padding:32px 16px;">
+        <div style="background:#fff;padding:40px 32px;border:1px solid #dedbd5;">
+          <p style="margin:0 0 28px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1;letter-spacing:-.02em;">Spencer Grey</p>
+          <h1 style="margin:0 0 20px;font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:400;line-height:1.2;">New contact inquiry</h1>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:24px;font-size:14px;line-height:1.6;border-top:1px solid #dedbd5;border-bottom:1px solid #dedbd5;padding:14px 0;">
+            <tr><td style="padding:3px 16px 3px 0;color:#707070;width:96px;">From</td><td style="padding:3px 0;font-weight:600;">${senderName}</td></tr>
+            <tr><td style="padding:3px 16px 3px 0;color:#707070;">Reply email</td><td style="padding:3px 0;"><a href="mailto:${senderEmail}" style="color:#161616;">${senderEmail}</a></td></tr>
+            <tr><td style="padding:3px 16px 3px 0;color:#707070;">Subject</td><td style="padding:3px 0;">${escapedSubject}</td></tr>
+            <tr><td style="padding:3px 16px 3px 0;color:#707070;">Submitted</td><td style="padding:3px 0;">${escapedSubmittedAt}</td></tr>
+          </table>
+          <div style="padding:20px;background:#f4f1ec;font-size:15px;line-height:1.65;color:#161616;white-space:pre-wrap;word-break:break-word;">${escapedMessage}</div>
+          <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#626262;">Reply directly to this email to respond to ${senderName}.</p>
+        </div>
+        <p style="margin:18px 0 0;text-align:center;font-size:12px;line-height:1.5;color:#6b6b6b;">Spencer Grey Art · Seattle, Washington</p>
+      </div>
+    </body>
+  </html>`;
+
+  const text = `New contact inquiry\n\nFrom: ${sanitizeHeader(data.name)}\nEmail: ${sanitizeHeader(data.email)}\nSubject: ${cleanSubject}\nSubmitted: ${data.submittedAt}\n\nMessage:\n${data.message}\n`;
+
+  return sendEmail({
+    to: recipientEmail,
+    replyTo: sanitizeHeader(data.email),
+    subject: `[Contact] ${cleanSubject}`,
+    idempotencyKey: `contact/${data.inquiryId}`,
+    html,
+    text
   }, options);
 }
